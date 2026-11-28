@@ -11,13 +11,13 @@
   "d1_databases": [{ "binding": "DB", "database_name": "nttr-airspace", "database_id": "133c770c-0a3a-413b-82f4-7232a02501eb", "migrations_dir": "migrations" }],
   "vars": {
     // The Discord application that runs the Activity (Developer Portal, General Information).
-    "DISCORD_CLIENT_ID": "",
+    "DISCORD_CLIENT_ID": "1576044754305679463",
     // The v366th's Discord server. Only its members can open the board.
-    "GUILD_ID": "",
+    "GUILD_ID": "1520828714538242210",
     // The channel the bot posts bookings in. Empty: no posts.
-    "POST_CHANNEL_ID": "",
+    "POST_CHANNEL_ID": "1558176933353750680",
     // Comma-separated Discord user IDs who may cancel anyone's booking.
-    "ADMIN_IDS": ""
+    "ADMIN_IDS": "696224677286117396"
   }
   // Secrets (`wrangler secret put`, or .dev.vars locally): DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, TOKEN_SECRET.
   // DEV_LOGIN=1 in .dev.vars lets the page run outside Discord as a test user. Never set it on a real host.
