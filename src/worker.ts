@@ -234,7 +234,7 @@ async function post(env: Env, batch: string): Promise<void> {
     headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify({ ...message, allowed_mentions: { parse: [] } }),
   })
-  if (!response.ok) return console.error("Discord post refused", response.status)
+  if (!response.ok) return console.error("Discord post refused", response.status, env.POST_CHANNEL_ID, (await response.text()).slice(0, 300))
   const { id } = (await response.json()) as { id: string }
   await env.DB.prepare("UPDATE bookings SET channel_id = ?, message_id = ? WHERE batch = ?").bind(env.POST_CHANNEL_ID, id, batch).run()
 }
