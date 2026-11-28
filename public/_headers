@@ -1,0 +1,5 @@
+# The page runs in a frame inside Discord (served through <app id>.discordsays.com), so only Discord may frame it.
+/*
+  Content-Security-Policy: frame-ancestors https://discord.com https://*.discord.com https://*.discordsays.com; base-uri 'self'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

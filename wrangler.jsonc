@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nttr-airspace",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-09-01",
+  // The page, its script and styles. The Worker answers /api/* and /data/*; everything else is a file here.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/data/*"] },
+  "dev": { "port": 8787, "local_protocol": "http" },
+  // Local only for now: `database_id` is replaced when the app gets a host.
+  "d1_databases": [{ "binding": "DB", "database_name": "nttr-airspace", "database_id": "local", "migrations_dir": "migrations" }],
+  "vars": {
+    // The Discord application that runs the Activity (Developer Portal, General Information).
+    "DISCORD_CLIENT_ID": "",
+    // The v366th's Discord server. Only its members can open the board.
+    "GUILD_ID": "",
+    // The channel the bot posts bookings in. Empty: no posts.
+    "POST_CHANNEL_ID": "",
+    // Comma-separated Discord user IDs who may cancel anyone's booking.
+    "ADMIN_IDS": ""
+  }
+  // Secrets (`wrangler secret put`, or .dev.vars locally): DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, TOKEN_SECRET.
+  // DEV_LOGIN=1 in .dev.vars lets the page run outside Discord as a test user. Never set it on a real host.
+}

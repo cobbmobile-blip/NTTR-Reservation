@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NTTR airspace</title>
+    <link rel="stylesheet" href="/vendor/leaflet.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="board" id="board">
+      <header class="bar">
+        <h1>NTTR airspace</h1>
+        <ul class="legend" aria-label="Legend">
+          <li><i class="sw open"></i>Open</li>
+          <li><i class="sw booked"></i>Booked</li>
+          <li><i class="sw hot"></i>In use</li>
+        </ul>
+        <label class="pick">Map <select id="map-select"></select></label>
+        <label class="pick"><input type="checkbox" id="faa-toggle" checked /> FAA lines</label>
+        <span class="clock" id="clock"></span>
+      </header>
+      <div class="map-wrap">
+        <div id="map" class="map" aria-label="NTTR map"></div>
+        <p class="status-line" id="status-line" role="status"></p>
+      </div>
+      <aside class="side">
+        <section aria-labelledby="reserve-title">
+          <h2 id="reserve-title">Reserve</h2>
+          <p class="muted" id="reserve-empty">Click airspaces to reserve.</p>
+          <form id="reserve-form" hidden>
+            <p class="picked" id="picked"></p>
+            <div class="row">
+              <label class="f">Date (UTC)<input type="date" name="date" required /></label>
+              <label class="f">Start Z<input name="start" class="hhmm" inputmode="numeric" maxlength="5" placeholder="2300" required /></label>
+              <label class="f">End Z<input name="end" class="hhmm" inputmode="numeric" maxlength="5" placeholder="0000" required /></label>
+            </div>
+            <div class="row">
+              <label class="f">Callsign<input name="callsign" size="11" maxlength="24" required /></label>
+              <label class="f grow">Notes<input name="notes" maxlength="120" /></label>
+            </div>
+            <p class="error" id="reserve-error" role="alert"></p>
+            <div class="row">
+              <button type="submit" class="btn primary" id="reserve-submit">Reserve</button>
+              <button type="button" class="btn" id="reserve-clear">Clear</button>
+            </div>
+          </form>
+        </section>
+        <section aria-labelledby="bookings-title">
+          <h2 id="bookings-title">Bookings</h2>
+          <p class="muted" id="bookings-empty">None booked.</p>
+          <table class="bookings" id="booking-table" hidden><tbody id="booking-rows"></tbody></table>
+        </section>
+      </aside>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>
