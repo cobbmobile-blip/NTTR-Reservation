@@ -1,13 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "nttr-airspace",
+  // The owner's own Cloudflare account (not the shared vcaoc/DKS one). Deploys can only go here.
+  "account_id": "e312ee43b57e7a62d95e72a08e0fce88",
   "main": "./src/worker.ts",
   "compatibility_date": "2026-09-01",
   // The page, its script and styles. The Worker answers /api/* and /data/*; everything else is a file here.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/data/*"] },
   "dev": { "port": 8787, "local_protocol": "http" },
-  // Local only for now: `database_id` is replaced when the app gets a host.
-  "d1_databases": [{ "binding": "DB", "database_name": "nttr-airspace", "database_id": "local", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "nttr-airspace", "database_id": "133c770c-0a3a-413b-82f4-7232a02501eb", "migrations_dir": "migrations" }],
   "vars": {
     // The Discord application that runs the Activity (Developer Portal, General Information).
     "DISCORD_CLIENT_ID": "",
