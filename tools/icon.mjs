@@ -1,5 +1,5 @@
 // The app icon (Developer Portal → General Information → App Icon, and the Bot avatar): the NTTR from the real
-// airspace shapes inside a circle. Writes public/icon.svg (the page icon) and public/icon-512.png.
+// airspace shapes inside a circle. Writes public/icon.svg (the page icon), public/icon-512.png and art/icon-1024.png.
 // usage (from the repo root): node tools/icon.mjs
 import { writeFileSync } from "node:fs"
 import { DEFS, mapPaths, render } from "./mapsvg.mjs"
@@ -15,4 +15,6 @@ ${mapPaths(S * 0.8, S / 2, S / 2)}
 </svg>`
 writeFileSync("public/icon.svg", svg)
 await render(svg, S, S, "public/icon-512.png")
-console.log("public/icon.svg, public/icon-512.png")
+// The Bot icon (its avatar: the Apps menu and the booking posts) wants 1024x1024.
+await render(svg.replace(`width="${S}" height="${S}"`, 'width="1024" height="1024"'), 1024, 1024, "art/icon-1024.png")
+console.log("public/icon.svg, public/icon-512.png, art/icon-1024.png")
