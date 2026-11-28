@@ -5,7 +5,7 @@ window and callsign, and reserve. Each airspace shows **open**, **booked** (ambe
 (red). Two bookings of one airspace never overlap; a clash names who holds it. The bot posts each booking in a channel
 and marks the post when it's cancelled. Separate from vcaoc.com.
 
-Cloudflare Worker + D1 + static page (Leaflet, Discord Embedded App SDK). Local only for now.
+Cloudflare Worker + D1 + static page (Leaflet, Discord Embedded App SDK). Live at `nttr-airspace.nttr-airspace.workers.dev`, launched from the v366th's Discord.
 
 ## Run it locally
 
@@ -46,7 +46,10 @@ Outside Discord the page runs only with `DEV_LOGIN=1`, as the test user in the a
 4. `GUILD_ID`: the v366th server's ID (only its members get in, checked as the bot). `POST_CHANNEL_ID`: where bookings
    are posted (empty: no posts). `ADMIN_IDS`: who may cancel anyone's booking. `TOKEN_SECRET`: any long random string.
    Never set `DEV_LOGIN` on a real host.
-5. Members open it from the Activities (rocket) button in a voice channel, or the app launcher in a text channel.
+5. **OAuth2 → Redirects**: add one (`https://<host>/auth/callback`). Without it sign-in fails with "Missing redirect_uri".
+6. The bot needs View Channel and Send Messages in the post channel itself (a private channel's overrides win).
+7. Members open it from the **Apps** button in any text channel's message box (no voice channel needed), or a voice
+   channel's Activities button.
 
 ## The airspace data
 
