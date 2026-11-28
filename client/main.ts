@@ -77,6 +77,10 @@ async function start() {
       [34.75, -118.65],
       [37.55, -116.25],
     ],
+    tankers: [
+      [35.6, -118.2],
+      [38.95, -111.95],
+    ],
   }
   const areaSelect = $<HTMLSelectElement>("area-select")
   const showArea = (id: string) => {

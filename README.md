@@ -68,8 +68,9 @@ the Worker).
   Isabella, Shoshone, Bishop and Buckhorn MOAs, from the FAA Special Use Airspace data (`tools/faa-r2508.geojson`),
   with the ATCAAs above each MOA from the FAA ATCAA file (`tools/faa-atcaa-20261029.csv`). R-2508 itself (20,000' up)
   is an outline. Deep Springs and Montezuma ATCAAs, which have no MOA under them, are bookable on their own.
-- **Tanker tracks**: PETRO (FL200, FL250) and EXPRESS (FL210), the fixed DCS tracks in vJaBoG 66 66-NAFBI-019 para
-  14.5 (a DCS document). Real-world AR tracks are only in the DoD FLIP AP/1B (controlled distribution) and aren't used.
+- **Tanker tracks** (Area: Tankers): AR-624, AR-625 (H and L share one airspace), AR-635, AR-641A, AR-641B and the
+  helicopter routes AR-230V/231V (±4 NM), from the squadron's AR track charts: each track's ATC assigned airspace,
+  altitudes and primary frequency (`tools/tankers.py`).
 - `src/data/faa-airspace.json`: FAA restricted areas and MOAs around the NTTR, drawn as dashed reference lines.
 
 For training deconfliction in DCS, not real-world navigation.

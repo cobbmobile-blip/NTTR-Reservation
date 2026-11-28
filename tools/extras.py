@@ -5,9 +5,9 @@
 #   - Reveille North/South: the ATCAA above the MOA (FAA ATCAA file) as the altitude note.
 #   - The R-2508 complex: restricted areas and MOAs (FAA special use airspace, faa-r2508.geojson) with the ATCAAs
 #     above them (faa-atcaa-*.csv), and the ATCAAs that stand alone.
-#   - Tanker tracks: PETRO and EXPRESS, the fixed DCS tracks in vJaBoG 66 66-NAFBI-019 para 14.5 (DCS use only).
+#   - Tanker tracks: AR-624, 625, 635, 641A/B and the helicopter routes AR-230V/231V (tankers.py).
 # Feature properties: name, kind (Restricted | MOA | ATCAA | AR), use (book | transit | avoid), alt (altitude note).
-import csv, json, math, re
+import csv, json, re
 
 AVOID_INSIDE = {"4808A", "4808B", "4808C", "4808D", "4808E"}
 
@@ -30,27 +30,6 @@ def atcaas():
             pts.append(pts[0])
         out[r["Saa Name"]] = {"ring": pts, "alt": f"{fl(r['Lower Altitude'])}–{fl(r['Upper Altitude'])}"}
     return out
-
-
-def racetrack(cp_lat, cp_lon, inbound_deg, length_nm=20, width_nm=10, left=True, n=14):
-    """A racetrack whose inbound leg ends at the control point on inbound_deg; the other leg is on the turn side."""
-    kx = 60 * math.cos(math.radians(cp_lat))  # NM per degree of longitude
-
-    def move(lat, lon, deg, nm):
-        return lat + nm * math.cos(math.radians(deg)) / 60, lon + nm * math.sin(math.radians(deg)) / kx
-
-    side = inbound_deg - 90 if left else inbound_deg + 90
-    r = width_nm / 2
-    end = move(cp_lat, cp_lon, side, r)  # centre of the turn at the control point
-    start = move(*end, inbound_deg + 180, length_nm)  # centre of the far turn
-    # A stadium around the centre line: the near turn sweeps through the inbound heading, the far turn behind it.
-    ring = []
-    for centre, a0 in ((end, inbound_deg + 90), (start, inbound_deg - 90)):
-        for i in range(n + 1):
-            lat, lon = move(*centre, a0 - 180 * i / n, r)
-            ring.append([round(lon, 5), round(lat, 5)])
-    ring.append(ring[0])
-    return ring
 
 
 def feature(name, kind, ring, use="book", alt=None):
@@ -85,14 +64,13 @@ feats.append(feature("R-4808N", "Restricted", r4808n["geometry"]["coordinates"][
 # ---- R-2508 complex (filled in below from the FAA data)
 exec(open("r2508.py", encoding="utf-8").read())
 
-# ---- Tanker tracks (DCS): PETRO (inbound 269 T to ARCP N36 58 W116 00), EXPRESS (001 T to N37 49 W117 38); left turns
-feats.append(feature("PETRO", "AR", racetrack(36 + 58 / 60, -116.0, 269), alt="FL200, FL250"))
-feats.append(feature("EXPRESS", "AR", racetrack(37 + 49 / 60, -(117 + 38 / 60), 1), alt="FL210"))
+# ---- Tanker tracks: the squadron's real-world AR track charts
+exec(open("tankers.py", encoding="utf-8").read())
 
 json.dump(
     {
         "type": "FeatureCollection",
-        "properties": {"source": traced["properties"]["source"] + "; plus FAA SUA and ATCAA data and DCS tanker tracks (tools/extras.py)"},
+        "properties": {"source": traced["properties"]["source"] + "; plus FAA SUA and ATCAA data and the AR tracks (tools/extras.py)"},
         "features": feats,
     },
     open("../src/data/nttr-ranges.json", "w"),

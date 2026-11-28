@@ -26,7 +26,8 @@ test("the airspace data: every NTTR sub-range on the diagram, once, as a closed 
   for (const n of ["61A", "61B", "62A", "62B", "63A", "63B", "63C", "63B HIGH", "64A", "64B", "64C", "64D", "64F", "65A", "65B", "65C", "65D",
     "71N", "71S", "74A", "74B", "74C", "75E", "75W", "76", "4808S", "4809A", "ECE", "ECW", "ECS",
     "FAC A", "FAC B", "TPECR", "PAHUTE A", "PAHUTE B", "ALAMO A", "ALAMO B", "ALAMO C", "COYA", "COYB", "COYC", "COYD", "CALA", "CALB", "CALC",
-    "ELGIN", "REV NORTH", "REV SOUTH", "PETRO", "EXPRESS"]) assert.equal(by[n]?.use ?? "book", "book", `${n} is bookable`)
+    "ELGIN", "REV NORTH", "REV SOUTH", "OWENS", "R-2505", "MONTEZUMA",
+    "AR-624", "AR-625", "AR-635", "AR-641A", "AR-641B", "AR-230V", "AR-231V"]) assert.equal(by[n]?.use ?? "book", "book", `${n} is bookable`)
   assert.equal(by.SALLY.use, "transit", "Sally is a transit corridor")
   assert.equal(by["R-4808N"].use, "avoid", "R-4808N is restricted: avoid")
   for (const n of ["4808A", "4808B", "4808C", "4808D", "4808E"]) assert.ok(!names.includes(n), `${n} lies inside R-4808N`)
@@ -34,7 +35,7 @@ test("the airspace data: every NTTR sub-range on the diagram, once, as a closed 
     const ring = f.geometry.coordinates[0]
     assert.ok(ring.length >= 4, `${f.properties.name} has a shape`)
     assert.deepEqual(ring[0], ring.at(-1), `${f.properties.name} is closed`)
-    for (const [lng, lat] of ring) assert.ok(lng > -119.5 && lng < -113.5 && lat > 34.5 && lat < 39, `${f.properties.name} is in Nevada or R-2508`)
+    for (const [lng, lat] of ring) assert.ok(lng > -119.5 && lng < -111.5 && lat > 34.5 && lat < 39.2, `${f.properties.name} is in the area`)
     assert.ok(["Restricted", "MOA", "ATCAA", "AR"].includes(f.properties.kind), f.properties.name)
   }
 })
