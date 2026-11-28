@@ -30,7 +30,7 @@ test("the page, its data, and only Discord may frame it", async () => {
   assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors https:\/\/discord\.com https:\/\/\*\.discord\.com https:\/\/\*\.discordsays\.com/)
   const ranges = await api("/data/nttr-ranges.geojson")
   assert.equal(ranges.status, 200)
-  assert.equal(ranges.body.features.length, 54)
+  assert.ok(ranges.body.features.some((f) => f.properties.name === "63B"), "the airspaces are served")
   assert.equal((await api("/data/faa-airspace.geojson")).status, 200)
 })
 
@@ -59,6 +59,7 @@ test("bookings: one window over several airspaces, overlaps refused with who hol
   assert.equal((await api("/api/bookings", { as: BRAVO, body: { airspaces: ["61A"], date: DATE, start: "1000", end: "1100", callsign: "X" } })).status, 400, "no squadron")
   assert.equal((await api("/api/bookings", { as: BRAVO, body: { airspaces: ["61A"], date: DATE, start: "1000", end: "1100", callsign: "X", squadron: "Bogus" } })).status, 400, "not a squadron")
   assert.equal((await api("/api/bookings", { as: BRAVO, body: { airspaces: ["R-99"], date: DATE, start: "1000", end: "1100", callsign: "X", squadron: "Panthers" } })).status, 400, "not an NTTR airspace")
+  for (const fixed of ["SALLY", "R-4808N"]) assert.equal((await api("/api/bookings", { as: BRAVO, body: { airspaces: [fixed], date: DATE, start: "1000", end: "1100", callsign: "X", squadron: "Panthers" } })).status, 400, `${fixed} can't be reserved`)
   assert.equal((await api("/api/bookings", { as: BRAVO, body: { airspaces: ["61A"], date: DATE, start: "1000", end: "1100", squadron: "Panthers" } })).status, 400, "no callsign")
   assert.equal((await api("/api/bookings", { as: BRAVO, body: { airspaces: ["61A"], date: DATE, start: "1000", end: "2300", callsign: "X", squadron: "Panthers" } })).status, 400, "over 12 hours")
 })

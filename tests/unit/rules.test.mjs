@@ -21,17 +21,21 @@ const NOW = Date.UTC(2026, 10, 13, 20, 0)
 test("the airspace data: every NTTR sub-range on the diagram, once, as a closed polygon", () => {
   const data = JSON.parse(readFileSync("src/data/nttr-ranges.json", "utf8"))
   const names = data.features.map((f) => f.properties.name)
+  const by = Object.fromEntries(data.features.map((f) => [f.properties.name, f.properties]))
   assert.equal(new Set(names).size, names.length, "no duplicates")
   for (const n of ["61A", "61B", "62A", "62B", "63A", "63B", "63C", "63B HIGH", "64A", "64B", "64C", "64D", "64F", "65A", "65B", "65C", "65D",
-    "71N", "71S", "74A", "74B", "74C", "75E", "75W", "76", "4808A", "4808B", "4808C", "4808D", "4808E", "4808S", "4809A", "ECE", "ECW", "ECS",
+    "71N", "71S", "74A", "74B", "74C", "75E", "75W", "76", "4808S", "4809A", "ECE", "ECW", "ECS",
     "FAC A", "FAC B", "TPECR", "PAHUTE A", "PAHUTE B", "ALAMO A", "ALAMO B", "ALAMO C", "COYA", "COYB", "COYC", "COYD", "CALA", "CALB", "CALC",
-    "ELGIN", "SALLY", "REV NORTH", "REV SOUTH"]) assert.ok(names.includes(n), n)
+    "ELGIN", "REV NORTH", "REV SOUTH", "PETRO", "EXPRESS"]) assert.equal(by[n]?.use ?? "book", "book", `${n} is bookable`)
+  assert.equal(by.SALLY.use, "transit", "Sally is a transit corridor")
+  assert.equal(by["R-4808N"].use, "avoid", "R-4808N is restricted: avoid")
+  for (const n of ["4808A", "4808B", "4808C", "4808D", "4808E"]) assert.ok(!names.includes(n), `${n} lies inside R-4808N`)
   for (const f of data.features) {
     const ring = f.geometry.coordinates[0]
     assert.ok(ring.length >= 4, `${f.properties.name} has a shape`)
     assert.deepEqual(ring[0], ring.at(-1), `${f.properties.name} is closed`)
-    for (const [lng, lat] of ring) assert.ok(lng > -117.5 && lng < -113.5 && lat > 36.2 && lat < 38.6, `${f.properties.name} is in the NTTR`)
-    assert.ok(["Restricted", "MOA"].includes(f.properties.kind))
+    for (const [lng, lat] of ring) assert.ok(lng > -119.5 && lng < -113.5 && lat > 34.5 && lat < 39, `${f.properties.name} is in Nevada or R-2508`)
+    assert.ok(["Restricted", "MOA", "ATCAA", "AR"].includes(f.properties.kind), f.properties.name)
   }
 })
 

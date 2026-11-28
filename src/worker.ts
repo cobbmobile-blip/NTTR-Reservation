@@ -28,7 +28,12 @@ export interface Env {
 
 const DISCORD_API = "https://discord.com/api/v10"
 const TOKEN_TTL_SECONDS = 12 * 3600
-const AIRSPACES = new Set((nttrRanges as { features: { properties: { name: string } }[] }).features.map((f) => f.properties.name))
+/** The airspaces that can be reserved (not transit corridors or restricted airspace to avoid). */
+const AIRSPACES = new Set(
+  (nttrRanges as { features: { properties: { name: string; use?: string } }[] }).features
+    .filter((f) => (f.properties.use ?? "book") === "book")
+    .map((f) => f.properties.name),
+)
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } })

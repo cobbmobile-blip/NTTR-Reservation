@@ -53,13 +53,23 @@ Outside Discord the page runs only with `DEV_LOGIN=1`, as the test user in the a
 
 ## The airspace data
 
-- `src/data/nttr-ranges.json`: the 54 bookable airspaces (61A … 63B HIGH, the 4808s, 71–76, Pahute, FAC, TPECR, ECW/
-  ECE/ECS, Alamo A–C, Coyote A–D, Caliente A–C, Elgin, Sally, Reveille N/S). Traced from the NTTR sub-range diagram the
-  squadron supplied (`tools/nttr-diagram.png`) and fitted to the FAA's boundaries: median error about 250 m; the
-  smallest cells on the south edge (64F, 63C, 63B HIGH) to about 1 km. The unlabeled box between ECW and ECE isn't
-  included. For training deconfliction in DCS, not real-world navigation.
-- `src/data/faa-airspace.json`: the FAA's R-4806E/W, R-4807A/B, R-4808N/S, R-4809, Desert MOA and Reveille N/S
-  (FAA Special Use Airspace feature service), drawn as dashed reference lines.
-- `tools/`: the tracing pipeline (Python, Pillow + NumPy): `seg.py` splits the diagram into regions (with the boundary
-  lines labels hide redrawn by hand), `build.py` names them, `geo.py` fits the diagram to the FAA outlines, `poly.py`
-  writes the GeoJSON. Run in that order from `tools/`.
+`src/data/nttr-ranges.json`, built by `tools/extras.py`. Each airspace has a `kind` (Restricted, MOA, ATCAA, AR) and
+a `use`: bookable (default), `transit`, `avoid` or `ref` (outline only). Only bookable ones can be reserved (checked by
+the Worker).
+
+- **NTTR cells** (61A … 76, 4808S, 4809A, FAC, TPECR, EC, Alamo, Coyote, Caliente, Elgin, Reveille): traced from the
+  NTTR sub-range diagram the squadron supplied (`tools/nttr-diagram.png`) and fitted to the FAA's boundaries (median
+  error about 250 m). `seg.py` → `build.py` → `geo.py` → `poly.py` (writes `tools/traced-ranges.json`) → `extras.py`.
+- **Sally**: a transit corridor, not bookable (NAFBI 11-250 para 4.12).
+- **R-4808N** (Groom Lake / NNSS): restricted, avoid; red hatching. The diagram's 4808A–E cells lie wholly inside it
+  and are dropped.
+- **Reveille North/South**: the FAA ATCAA above each MOA (FL180–FL600) is in its altitude note.
+- **R-2508 complex** (Area: R-2508): R-2502N/E/A, R-2505, R-2506, R-2515, R-2524 and the Owens, Saline, Panamint,
+  Isabella, Shoshone, Bishop and Buckhorn MOAs, from the FAA Special Use Airspace data (`tools/faa-r2508.geojson`),
+  with the ATCAAs above each MOA from the FAA ATCAA file (`tools/faa-atcaa-20261029.csv`). R-2508 itself (20,000' up)
+  is an outline. Deep Springs and Montezuma ATCAAs, which have no MOA under them, are bookable on their own.
+- **Tanker tracks**: PETRO (FL200, FL250) and EXPRESS (FL210), the fixed DCS tracks in vJaBoG 66 66-NAFBI-019 para
+  14.5 (a DCS document). Real-world AR tracks are only in the DoD FLIP AP/1B (controlled distribution) and aren't used.
+- `src/data/faa-airspace.json`: FAA restricted areas and MOAs around the NTTR, drawn as dashed reference lines.
+
+For training deconfliction in DCS, not real-world navigation.

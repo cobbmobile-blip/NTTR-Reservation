@@ -259,7 +259,7 @@ h2 {
   font-size: 0.82rem;
   cursor: pointer;
 }
-/* Airspace names on the map. Hidden when zoomed far out, where they'd pile up. */
+/* Airspace names on the map. Hidden (.tiny) when the airspace is too small on screen to hold its name. */
 .leaflet-tooltip.ap-label {
   padding: 0 0.25rem;
   border: 0;
@@ -269,6 +269,9 @@ h2 {
   color: var(--white);
   font: 700 0.68rem/1.35 system-ui, sans-serif;
   white-space: nowrap;
+}
+.leaflet-tooltip.ap-label.pickable {
+  cursor: pointer;
 }
 .leaflet-tooltip.ap-label::before,
 .leaflet-tooltip.faa-label::before {
@@ -282,9 +285,28 @@ h2 {
   color: #1d2b44;
   font: 700 0.62rem/1.3 system-ui, sans-serif;
 }
-.far .leaflet-tooltip.ap-label,
-.far .leaflet-tooltip.faa-label {
-  display: none;
+/* Restricted airspace to avoid: red stripes (the pattern is in the map's SVG). */
+path.avoid-zone {
+  fill: url(#avoid-hatch);
+}
+.sw.avoid {
+  background: repeating-linear-gradient(45deg, #d42a1f 0 3px, rgb(212 42 31 / 0.25) 3px 6px);
+  border-color: #d42a1f;
+}
+.leaflet-tooltip.avoid-label {
+  background: rgb(150 20 14 / 0.85);
+}
+.leaflet-tooltip.ref-label {
+  background: none;
+  color: #e4ecf8;
+  text-shadow: 0 0 3px #0d1726;
+}
+.leaflet-tooltip.transit-label {
+  background: rgb(13 23 38 / 0.5);
+  font-weight: 600;
+}
+.leaflet-tooltip.ap-label.tiny {
+  visibility: hidden;
 }
 @media (max-width: 760px) {
   html,

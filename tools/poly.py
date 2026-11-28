@@ -51,5 +51,5 @@ for i,n in enumerate(names,1):
         if dd[k]<450: xy[j]=faa_all[k]
     ll=[[round(c,5) for c in unmerc(x,y)] for x,y in xy]; ll.append(ll[0])
     feats.append({'type':'Feature','properties':{'name':n,'kind':'MOA' if n in MOA else 'Restricted'},'geometry':{'type':'Polygon','coordinates':[ll]}})
-json.dump({'type':'FeatureCollection','properties':{'source':'NTTR sub-range diagram supplied by the v366th, fitted to the FAA special use airspace boundaries (median fit error ~250 m)'},'features':feats},open('../src/data/nttr-ranges.json','w'),separators=(',',':'))
+json.dump({'type':'FeatureCollection','properties':{'source':'NTTR sub-range diagram supplied by the v366th, fitted to the FAA special use airspace boundaries (median fit error ~250 m)'},'features':feats},open('traced-ranges.json','w'),separators=(',',':'))
 print(len(feats),'features')

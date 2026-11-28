@@ -11,6 +11,15 @@ const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAI
 const OPEN: Record<string, L.PathOptions> = {
   Restricted: { color: "#8fb4ff", weight: 1.3, fillColor: "#8fb4ff", fillOpacity: 0.06 },
   MOA: { color: "#e07ac4", weight: 1.3, fillColor: "#e07ac4", fillOpacity: 0.05 },
+  ATCAA: { color: "#6fe3c6", weight: 1.3, dashArray: "4 3", fillColor: "#6fe3c6", fillOpacity: 0.05 },
+  // Tanker tracks overlie ranges: an outline only, so the ranges inside stay clickable. The label selects the track.
+  AR: { color: "#ffd34d", weight: 3, fill: false },
+}
+/** Airspace that can't be reserved: a transit corridor, restricted airspace to stay out of, or a reference outline. */
+const FIXED: Record<"transit" | "avoid" | "ref", L.PathOptions> = {
+  ref: { color: "#c9d6ea", weight: 1.5, dashArray: "2 6", fill: false, interactive: false },
+  transit: { color: "#eaf2ff", weight: 2, dashArray: "10 6", fillColor: "#eaf2ff", fillOpacity: 0.07, interactive: false },
+  avoid: { color: "#d42a1f", weight: 2.5, fillColor: "#d42a1f", fillOpacity: 1, className: "avoid-zone", interactive: false },
 }
 const STATUS: Record<Exclude<AirspaceStatus, "open"> | "selected", L.PathOptions> = {
   booked: { color: "#f0a13a", weight: 2, fillColor: "#f0a13a", fillOpacity: 0.35 },
@@ -58,10 +67,26 @@ async function signIn(): Promise<Record<string, string>> {
 
 async function start() {
   // ---- Map and base maps (choice kept per browser)
-  const map = L.map($("map"), { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 6, maxZoom: 18, zoomControl: true }).fitBounds([
-    [36.42, -117.1],
-    [38.24, -113.7],
-  ])
+  const map = L.map($("map"), { zoomSnap: 0.25, zoomDelta: 0.5, minZoom: 6, maxZoom: 18, zoomControl: true })
+  const AREAS: Record<string, L.LatLngBoundsExpression> = {
+    nttr: [
+      [36.42, -117.1],
+      [38.24, -113.7],
+    ],
+    r2508: [
+      [34.75, -118.65],
+      [37.55, -116.25],
+    ],
+  }
+  const areaSelect = $<HTMLSelectElement>("area-select")
+  const showArea = (id: string) => {
+    const area = AREAS[id] ? id : "nttr"
+    map.fitBounds(AREAS[area])
+    areaSelect.value = area
+    store("nttr-area", area)
+  }
+  showArea(load("nttr-area") ?? "nttr")
+  areaSelect.addEventListener("change", () => showArea(areaSelect.value))
   const mapSelect = $<HTMLSelectElement>("map-select")
   for (const m of BASE_MAPS) mapSelect.add(new Option(m.label, m.id))
   let base: L.Layer | null = null
@@ -87,9 +112,18 @@ async function start() {
   }
   showBase(load("nttr-map") ?? "")
   mapSelect.addEventListener("change", () => showBase(mapSelect.value))
-  const far = () => map.getContainer().classList.toggle("far", map.getZoom() < 8.5)
-  map.on("zoomend", far)
-  far()
+  // A label shows only when its airspace is big enough on screen to hold it; otherwise small cells' names pile up.
+  const labelled: L.Polygon[] = []
+  const fitLabels = () => {
+    for (const layer of labelled) {
+      const b = layer.getBounds()
+      const a = map.latLngToContainerPoint(b.getNorthWest())
+      const z = map.latLngToContainerPoint(b.getSouthEast())
+      const el = layer.getTooltip()?.getElement()
+      if (el) el.classList.toggle("tiny", z.x - a.x < el.offsetWidth * (map.getZoom() < 8.5 ? 1.1 : 0.5) || z.y - a.y < 10)
+    }
+  }
+  map.on("zoomend", fitLabels)
 
   // ---- FAA restricted areas and MOAs: dashed reference lines, not clickable
   map.createPane("faa").style.zIndex = "390"
@@ -113,24 +147,45 @@ async function start() {
   faaToggle.addEventListener("change", () => showFaa(faaToggle.checked))
 
   // ---- The airspaces
-  const ranges = (await fetch("/data/nttr-ranges.geojson").then((r) => r.json())) as GeoJSON.FeatureCollection<GeoJSON.Polygon, { name: string; kind: string }>
+  const ranges = (await fetch("/data/nttr-ranges.geojson").then((r) => r.json())) as GeoJSON.FeatureCollection<
+    GeoJSON.Polygon,
+    { name: string; kind: string; use?: "book" | "transit" | "avoid" | "ref"; alt?: string }
+  >
+  hatch()
   const layers = new Map<string, L.Polygon>()
   const kinds = new Map<string, string>()
+  const alts = new Map<string, string>()
   const selected = new Set<string>()
   for (const f of ranges.features) {
-    const { name, kind } = f.properties
-    kinds.set(name, kind)
+    const { name, kind, use = "book", alt } = f.properties
     const latlngs = f.geometry.coordinates[0].map(([lng, lat]) => [lat, lng] as [number, number])
+    if (use !== "book") {
+      const fixed = L.polygon(latlngs, FIXED[use])
+        .bindTooltip(use === "ref" ? name : `${name} · ${use === "avoid" ? "AVOID" : "TRANSIT"}`, { permanent: true, direction: "center", className: `ap-label ${use}-label` })
+        .addTo(map)
+        .bringToBack()
+      if (use !== "ref") labelled.push(fixed)
+      continue
+    }
+    kinds.set(name, kind)
+    if (alt) alts.set(name, alt)
     const layer = L.polygon(latlngs, { ...OPEN[kind], bubblingMouseEvents: false })
-      .bindTooltip(name, { permanent: true, direction: "center", className: "ap-label" })
+      .bindTooltip(name, { permanent: true, direction: "center", className: "ap-label pickable", interactive: true })
       .addTo(map)
-    layer.on("click", () => {
+    const toggle = (e: L.LeafletMouseEvent | MouseEvent) => {
+      if ("originalEvent" in e) L.DomEvent.stop(e.originalEvent)
+      else L.DomEvent.stop(e)
       if (selected.has(name)) selected.delete(name)
       else selected.add(name)
       render()
-    })
+    }
+    layer.on("click", toggle)
+    // The label picks its own airspace, even where another shape (a tanker track) lies on top.
+    layer.getTooltip()?.getElement()?.addEventListener("click", toggle)
     layers.set(name, layer)
+    labelled.push(layer)
   }
+  fitLabels()
 
   // ---- Sign in, then the board
   say(inDiscord ? "Signing in…" : "Loading…", true)
@@ -184,7 +239,7 @@ async function start() {
     const names = [...selected].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
     form.hidden = names.length === 0
     $("reserve-empty").hidden = names.length > 0
-    $("picked").textContent = names.join(", ")
+    $("picked").textContent = names.map((n) => (alts.has(n) ? `${n} (${alts.get(n)})` : n)).join(", ")
     if (names.length && !field("callsign").value) field("callsign").value = load("nttr-callsign") ?? ""
     const squad = form.elements.namedItem("squadron") as unknown as HTMLSelectElement
     if (board && squad.options.length === 0) {
@@ -309,6 +364,35 @@ async function start() {
   await refresh()
   window.setInterval(() => document.visibilityState === "visible" && void refresh(), POLL_MS)
   window.setInterval(restyle, 15_000)
+}
+
+/** The diagonal red stripes that mark restricted airspace to avoid (path.avoid-zone fills with it). */
+function hatch() {
+  const ns = "http://www.w3.org/2000/svg"
+  const svg = document.createElementNS(ns, "svg")
+  svg.setAttribute("width", "0")
+  svg.setAttribute("height", "0")
+  svg.setAttribute("aria-hidden", "true")
+  svg.style.position = "absolute"
+  const defs = document.createElementNS(ns, "defs")
+  const pattern = document.createElementNS(ns, "pattern")
+  pattern.setAttribute("id", "avoid-hatch")
+  pattern.setAttribute("width", "10")
+  pattern.setAttribute("height", "10")
+  pattern.setAttribute("patternUnits", "userSpaceOnUse")
+  pattern.setAttribute("patternTransform", "rotate(45)")
+  const back = document.createElementNS(ns, "rect")
+  back.setAttribute("width", "10")
+  back.setAttribute("height", "10")
+  back.setAttribute("fill", "rgb(212 42 31 / 0.18)")
+  const stripe = document.createElementNS(ns, "rect")
+  stripe.setAttribute("width", "4")
+  stripe.setAttribute("height", "10")
+  stripe.setAttribute("fill", "rgb(212 42 31 / 0.6)")
+  pattern.append(back, stripe)
+  defs.append(pattern)
+  svg.append(defs)
+  document.body.append(svg)
 }
 
 function load(key: string): string | null {
