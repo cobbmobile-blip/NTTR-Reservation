@@ -3,6 +3,3 @@
   Content-Security-Policy: frame-ancestors https://discord.com https://*.discord.com https://*.discordsays.com; base-uri 'self'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-# The icons may be fetched from other sites (the Developer Portal upload, embeds).
-/icon-*
-  Access-Control-Allow-Origin: *
