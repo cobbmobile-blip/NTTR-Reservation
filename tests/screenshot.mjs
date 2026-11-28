@@ -11,10 +11,12 @@ await page.evaluateOnNewDocument((m) => localStorage.setItem("nttr-map", m), map
 await page.goto(`${base}/?dev=900000000000000002:Goose`, { waitUntil: "networkidle0", timeout: 90000 })
 await new Promise((r) => setTimeout(r, 1500))
 for (const name of select.split(",").filter(Boolean)) {
-  await page.evaluate((n) => {
+  const at = await page.evaluate((n) => {
     const t = [...document.querySelectorAll(".ap-label")].find((x) => x.textContent === n)
-    t?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    const r = t?.getBoundingClientRect()
+    return r ? { x: r.left + r.width / 2, y: r.bottom + 6 } : null
   }, name)
+  if (at) await page.mouse.click(at.x, at.y)
 }
 await new Promise((r) => setTimeout(r, 1200))
 await page.screenshot({ path: out, fullPage: Number(width) < 700 })

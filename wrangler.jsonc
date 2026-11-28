@@ -17,7 +17,9 @@
     // The channel the bot posts bookings in. Empty: no posts.
     "POST_CHANNEL_ID": "1558176933353750680",
     // Comma-separated Discord user IDs who may cancel anyone's booking.
-    "ADMIN_IDS": "696224677286117396"
+    "ADMIN_IDS": "696224677286117396",
+    // The squadrons a booking can be for: "Name" or "Name=Discord role". A member's role picks theirs on the form.
+    "SQUADRONS": "Stingers, Panthers=494 FS, Nighthawks"
   }
   // Secrets (`wrangler secret put`, or .dev.vars locally): DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, TOKEN_SECRET.
   // DEV_LOGIN=1 in .dev.vars lets the page run outside Discord as a test user. Never set it on a real host.

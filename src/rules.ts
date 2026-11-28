@@ -16,6 +16,7 @@ export interface Booking {
   userId: string
   userName: string
   callsign: string
+  squadron: string | null
   notes: string | null
 }
 
@@ -82,13 +83,32 @@ export function zuluDay(iso: string): string {
 }
 
 /** The bot's post for a booking: the airspaces, the Zulu window (and each reader's local time), callsign and notes. */
+/**
+ * The squadrons, from the SQUADRONS setting: comma-separated, each "Name" or "Name=Discord role" when the role is named
+ * differently ("Stingers, Panthers=494 FS, Nighthawks").
+ */
+export function parseSquadrons(setting: string | undefined): { name: string; role: string }[] {
+  return (setting ?? "")
+    .split(",")
+    .map((s) => s.split("=").map((p) => p.trim()))
+    .filter(([name]) => name)
+    .map(([name, role]) => ({ name, role: role || name }))
+}
+
+/** The booker's squadron: the one whose role they hold, when exactly one matches. */
+export function squadronOf(squadrons: { name: string; role: string }[], roleNames: string[]): string | null {
+  const held = new Set(roleNames.map((r) => r.toLowerCase()))
+  const hits = squadrons.filter((s) => held.has(s.role.toLowerCase()))
+  return hits.length === 1 ? hits[0].name : null
+}
+
 export function bookingMessage(b: {
   airspaces: string[]
   startsAt: string
   endsAt: string
   callsign: string
+  squadron: string | null
   notes: string | null
-  userName: string
   cancelled?: boolean
 }) {
   const s = Math.floor(Date.parse(b.startsAt) / 1000)
@@ -96,7 +116,7 @@ export function bookingMessage(b: {
   const names = b.airspaces.join(", ")
   const lines = [
     `**${zuluSpan(b.startsAt, b.endsAt)}** ${zuluDay(b.startsAt)} · <t:${s}:t>–<t:${e}:t> local${b.cancelled ? "" : ` · <t:${s}:R>`}`,
-    [b.callsign, b.notes].filter(Boolean).join(" · "),
+    b.notes ?? "",
   ].filter(Boolean)
   return {
     embeds: [
@@ -104,7 +124,7 @@ export function bookingMessage(b: {
         title: b.cancelled ? `~~${names}~~ cancelled` : `${names} reserved`,
         description: lines.join("\n"),
         color: b.cancelled ? 0x6b7a90 : 0xf0a13a,
-        footer: { text: `Booked by ${b.userName}` },
+        footer: { text: [b.callsign, b.squadron].filter(Boolean).join(" · ") },
       },
     ],
   }

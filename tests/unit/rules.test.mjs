@@ -54,12 +54,22 @@ test("the map colour: in use now, booked within a day, else open", () => {
 })
 
 test("the bot's post and its cancelled form", () => {
-  const b = { airspaces: ["63B", "64A"], startsAt: "2026-11-13T23:00:00.000Z", endsAt: "2026-11-14T00:00:00.000Z", callsign: "Viper 11", notes: "quals", userName: "Maverick" }
+  const b = { airspaces: ["63B", "64A"], startsAt: "2026-11-13T23:00:00.000Z", endsAt: "2026-11-14T00:00:00.000Z", callsign: "Viper 11", squadron: "Stingers", notes: "quals" }
   const [e] = r.bookingMessage(b).embeds
   assert.equal(e.title, "63B, 64A reserved")
   assert.match(e.description, /\*\*2300–0000Z\*\* Fri 13 Nov · <t:\d+:t>–<t:\d+:t> local · <t:\d+:R>/)
-  assert.equal(e.footer.text, "Booked by Maverick")
+  assert.ok(e.description.endsWith(String.fromCharCode(10) + "quals"), "notes on the second line")
+  assert.equal(e.footer.text, "Viper 11 · Stingers", "the callsign and squadron, not the Discord name")
   assert.equal(r.bookingMessage({ ...b, cancelled: true }).embeds[0].title, "~~63B, 64A~~ cancelled")
+})
+
+test("squadrons: the setting, and a member's role picks theirs", () => {
+  const sq = r.parseSquadrons("Stingers, Panthers=494 FS ,Nighthawks,")
+  assert.deepEqual(sq, [{ name: "Stingers", role: "Stingers" }, { name: "Panthers", role: "494 FS" }, { name: "Nighthawks", role: "Nighthawks" }])
+  assert.equal(r.squadronOf(sq, ["Admin", "494 fs"]), "Panthers")
+  assert.equal(r.squadronOf(sq, ["Admin"]), null)
+  assert.equal(r.squadronOf(sq, ["Stingers", "Nighthawks"]), null, "two squadrons: let them pick")
+  assert.deepEqual(r.parseSquadrons(undefined), [])
 })
 
 test("every base map has a Discord URL mapping; a Discord launch is recognised", () => {
@@ -70,8 +80,8 @@ test("every base map has a Discord URL mapping; a Discord launch is recognised",
 })
 
 test("a board token names its user, and nothing forged or expired passes", async () => {
-  const t = await w.signToken({ id: "123", name: "Viper" }, "secret", NOW)
-  assert.deepEqual(await w.readToken(t, "secret", NOW), { id: "123", name: "Viper" })
+  const t = await w.signToken({ id: "123", name: "Viper", squadron: "Stingers" }, "secret", NOW)
+  assert.deepEqual(await w.readToken(t, "secret", NOW), { id: "123", name: "Viper", squadron: "Stingers" })
   assert.equal(await w.readToken(t, "other", NOW), null)
   assert.equal(await w.readToken(t + "x", "secret", NOW), null)
   assert.equal(await w.readToken(`${t}.x`, "secret", NOW), null)

@@ -19,7 +19,8 @@ const STATUS: Record<Exclude<AirspaceStatus, "open"> | "selected", L.PathOptions
 }
 
 interface BoardData {
-  me: { id: string; name: string; admin: boolean }
+  me: { id: string; name: string; admin: boolean; squadron: string | null }
+  squadrons: string[]
   bookings: Booking[]
   now: number
 }
@@ -184,7 +185,15 @@ async function start() {
     form.hidden = names.length === 0
     $("reserve-empty").hidden = names.length > 0
     $("picked").textContent = names.join(", ")
-    if (names.length && !field("callsign").value && board) field("callsign").value = board.me.name.slice(0, 24)
+    if (names.length && !field("callsign").value) field("callsign").value = load("nttr-callsign") ?? ""
+    const squad = form.elements.namedItem("squadron") as unknown as HTMLSelectElement
+    if (board && squad.options.length === 0) {
+      squad.add(new Option("", ""))
+      for (const s of board.squadrons) squad.add(new Option(s, s))
+      squad.value = board.me.squadron ?? load("nttr-squadron") ?? ""
+      $("squadron-field").hidden = board.squadrons.length === 0
+      squad.required = board.squadrons.length > 0
+    }
   }
   form.addEventListener("submit", async (e) => {
     e.preventDefault()
@@ -193,8 +202,10 @@ async function start() {
     submit.disabled = true
     try {
       await api("bookings", {
-        body: { airspaces: [...selected], date: field("date").value, start: field("start").value, end: field("end").value, callsign: field("callsign").value, notes: field("notes").value },
+        body: { airspaces: [...selected], date: field("date").value, start: field("start").value, end: field("end").value, callsign: field("callsign").value, squadron: (form.elements.namedItem("squadron") as unknown as HTMLSelectElement).value, notes: field("notes").value },
       })
+      store("nttr-callsign", field("callsign").value.trim())
+      store("nttr-squadron", (form.elements.namedItem("squadron") as unknown as HTMLSelectElement).value)
       selected.clear()
       field("notes").value = ""
       say("Reserved.")
@@ -243,7 +254,8 @@ async function start() {
       where.textContent = rows.map((r) => r.airspace).join(", ")
       const who = document.createElement("span")
       who.className = "who"
-      who.textContent = [b.callsign, b.userName !== b.callsign ? b.userName : null, b.notes].filter(Boolean).join(" · ")
+      who.textContent = [b.callsign, b.squadron, b.notes].filter(Boolean).join(" · ")
+      who.title = `Booked by ${b.userName}`
       where.append(who)
       const act = document.createElement("td")
       act.className = "act"

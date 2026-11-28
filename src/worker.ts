@@ -10,7 +10,7 @@
 // Everything else is a file in public/ (the page). Every rule is checked here, not in the page.
 import faaAirspace from "./data/faa-airspace.json"
 import nttrRanges from "./data/nttr-ranges.json"
-import { bookingMessage, bookingWindow, clean, MAX_DAYS_AHEAD, zuluDay, zuluSpan, type Booking } from "./rules"
+import { bookingMessage, bookingWindow, clean, MAX_DAYS_AHEAD, parseSquadrons, squadronOf, zuluDay, zuluSpan, type Booking } from "./rules"
 
 export interface Env {
   DB: D1Database
@@ -22,6 +22,7 @@ export interface Env {
   GUILD_ID: string
   POST_CHANNEL_ID: string
   ADMIN_IDS: string
+  SQUADRONS?: string
   DEV_LOGIN?: string
 }
 
@@ -61,6 +62,8 @@ const geojson = (data: unknown) =>
 interface Viewer {
   id: string
   name: string
+  /** From their Discord roles at sign-in; null when none (or several) match. */
+  squadron?: string | null
 }
 
 const enc = new TextEncoder()
@@ -81,7 +84,7 @@ export async function readToken(token: string, secret: string, now = Date.now())
     if (!(await crypto.subtle.verify("HMAC", await hmacKey(secret), unb64url(sig), enc.encode(body)))) return null
     const p = JSON.parse(new TextDecoder().decode(unb64url(body))) as Viewer & { exp: number }
     if (typeof p.id !== "string" || typeof p.name !== "string" || !(p.exp >= Math.floor(now / 1000))) return null
-    return { id: p.id, name: p.name }
+    return { id: p.id, name: p.name, squadron: typeof p.squadron === "string" ? p.squadron : null }
   } catch {
     return null
   }
@@ -121,9 +124,21 @@ async function token(request: Request, env: Env): Promise<Response> {
   // Membership, asked as the bot (it must be in the server). The server nickname wins as the display name.
   const member = await fetch(`${DISCORD_API}/guilds/${env.GUILD_ID}/members/${user.id}`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } })
   if (!member.ok) return fail(403, "Only members of the v366th's server.")
-  const { nick } = (await member.json()) as { nick: string | null }
+  const { nick, roles } = (await member.json()) as { nick: string | null; roles: string[] }
   const name = clean(nick ?? user.global_name ?? user.username, 40)
-  return json({ accessToken: access_token, token: await signToken({ id: user.id, name }, env.TOKEN_SECRET) })
+  const squadron = await memberSquadron(env, roles)
+  return json({ accessToken: access_token, token: await signToken({ id: user.id, name, squadron }, env.TOKEN_SECRET) })
+}
+
+/** Which squadron's role the member holds (SQUADRONS), read as the bot. */
+async function memberSquadron(env: Env, roleIds: string[]): Promise<string | null> {
+  const squadrons = parseSquadrons(env.SQUADRONS)
+  if (squadrons.length === 0 || roleIds.length === 0) return null
+  const response = await fetch(`${DISCORD_API}/guilds/${env.GUILD_ID}/roles`, { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } })
+  if (!response.ok) return null
+  const roles = (await response.json()) as { id: string; name: string }[]
+  const held = new Set(roleIds)
+  return squadronOf(squadrons, roles.filter((r) => held.has(r.id)).map((r) => r.name))
 }
 
 interface Row {
@@ -135,6 +150,7 @@ interface Row {
   user_id: string
   user_name: string
   callsign: string
+  squadron: string | null
   notes: string | null
   channel_id: string | null
   message_id: string | null
@@ -148,6 +164,7 @@ const toBooking = (r: Row): Booking => ({
   userId: r.user_id,
   userName: r.user_name,
   callsign: r.callsign,
+  squadron: r.squadron,
   notes: r.notes,
 })
 
@@ -158,7 +175,8 @@ async function board(request: Request, env: Env): Promise<Response> {
   const { results } = await env.DB.prepare("SELECT * FROM bookings WHERE ends_at > ? AND starts_at < ? ORDER BY starts_at, batch, airspace")
     .bind(new Date(now).toISOString(), new Date(now + (MAX_DAYS_AHEAD + 1) * 86400_000).toISOString())
     .all<Row>()
-  return json({ me: { id: v.id, name: v.name, admin: isAdmin(env, v.id) }, bookings: results.map(toBooking), now })
+  const squadrons = parseSquadrons(env.SQUADRONS).map((s) => s.name)
+  return json({ me: { id: v.id, name: v.name, admin: isAdmin(env, v.id), squadron: v.squadron ?? null }, squadrons, bookings: results.map(toBooking), now })
 }
 
 async function book(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -173,16 +191,19 @@ async function book(request: Request, env: Env, ctx: ExecutionContext): Promise<
   const callsign = clean(body?.callsign, 24)
   if (!callsign) return fail(400, "Add a callsign.")
   const notes = clean(body?.notes, 120) || null
+  const squadrons = parseSquadrons(env.SQUADRONS).map((s) => s.name)
+  const squadron = squadrons.find((s) => s === body?.squadron) ?? null
+  if (squadrons.length > 0 && !squadron) return fail(400, "Pick a squadron.")
 
   // Each insert happens only when nothing overlaps it, so two people booking at once can't both win. All or none.
   const batch = crypto.randomUUID()
   const results = await env.DB.batch(
     names.map((airspace) =>
       env.DB.prepare(
-        `INSERT INTO bookings (id, batch, airspace, starts_at, ends_at, user_id, user_name, callsign, notes)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+        `INSERT INTO bookings (id, batch, airspace, starts_at, ends_at, user_id, user_name, callsign, notes, squadron)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
          WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE airspace = ?3 AND starts_at < ?5 AND ends_at > ?4)`,
-      ).bind(crypto.randomUUID(), batch, airspace, window.startsAt, window.endsAt, v.id, v.name, callsign, notes),
+      ).bind(crypto.randomUUID(), batch, airspace, window.startsAt, window.endsAt, v.id, v.name, callsign, notes, squadron),
     ),
   )
   if (!results.every((r) => r.meta.changes === 1)) {
