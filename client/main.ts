@@ -6,6 +6,7 @@
 import L from "leaflet"
 import { airspaceStatus, BASE_MAPS, isDiscordLaunch, proxied, zuluDay, zuluSpan, type AirspaceStatus, type Booking } from "../src/rules"
 
+declare const DATA_VERSION: string
 const POLL_MS = 20_000
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
 const OPEN: Record<string, L.PathOptions> = {
@@ -137,7 +138,7 @@ async function start() {
     interactive: false,
     style: { color: "#111", weight: 2, dashArray: "6 5", fill: false, opacity: 0.85 },
   })
-  fetch("/data/faa-airspace.geojson")
+  fetch(`/data/faa-airspace.geojson?v=${DATA_VERSION}`)
     .then((r) => r.json())
     .then((data) => faa.addData(data))
     .catch(() => {})
@@ -151,7 +152,7 @@ async function start() {
   faaToggle.addEventListener("change", () => showFaa(faaToggle.checked))
 
   // ---- The airspaces
-  const ranges = (await fetch("/data/nttr-ranges.geojson").then((r) => r.json())) as GeoJSON.FeatureCollection<
+  const ranges = (await fetch(`/data/nttr-ranges.geojson?v=${DATA_VERSION}`).then((r) => r.json())) as GeoJSON.FeatureCollection<
     GeoJSON.Polygon,
     { name: string; kind: string; use?: "book" | "transit" | "avoid" | "ref"; alt?: string }
   >
