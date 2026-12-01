@@ -74,3 +74,17 @@ test("cancelling: the booker or an admin, never another member", async () => {
   assert.equal((await api(`/api/bookings?batch=${hawg}`, { as: ADMIN, method: "DELETE" })).status, 404)
   assert.equal((await api("/api/board", { as: ALPHA })).body.bookings.length, 0)
 })
+
+test("Blackjack's schedule: only with its key, bookings without member details", async () => {
+  assert.equal((await api("/api/schedule")).status, 401)
+  assert.equal((await api("/api/schedule", { headers: { Authorization: "Bearer wrong" } })).status, 401)
+  assert.equal((await api("/api/schedule", { as: ALPHA })).status, 401, "a member sign-in isn't the key")
+  const made = await api("/api/bookings", { as: ALPHA, body: { airspaces: ["76"], date: DATE, start: "0100", end: "0200", callsign: "Hawg 31", squadron: "Panthers" } })
+  assert.equal(made.status, 200, JSON.stringify(made.body))
+  const res = await api("/api/schedule", { headers: { Authorization: "Bearer " + (process.env.BLACKJACK_KEY ?? "local-blackjack-key") } })
+  assert.equal(res.status, 200)
+  const b = res.body.bookings.find((x) => x.airspace === "76" && x.callsign === "Hawg 31")
+  assert.ok(b, "the booking is listed")
+  assert.deepEqual(Object.keys(b).sort(), ["airspace", "callsign", "endsAt", "squadron", "startsAt"])
+  assert.equal(b.squadron, "Panthers")
+})

@@ -45,6 +45,8 @@ Outside Discord the page runs only with `DEV_LOGIN=1`, as the test user in the a
    The list is `PROXY_MAPPINGS` in `src/rules.ts`.
 4. `GUILD_ID`: the v366th server's ID (only its members get in, checked as the bot). `POST_CHANNEL_ID`: where bookings
    are posted (empty: no posts). `ADMIN_IDS`: who may cancel anyone's booking. `SQUADRONS`: the squadrons a booking is for (`Name` or `Name=Discord role`); the booker's role picks theirs. `TOKEN_SECRET`: any long random string.
+   `BLACKJACK_KEY` (secret, optional): the key Blackjack, the AI range controller, sends to `GET /api/schedule` for
+   the next 48 h of bookings (airspace, times, callsign, squadron; no member IDs or names). Unset: that endpoint is off.
    Never set `DEV_LOGIN` on a real host.
 5. **OAuth2 → Redirects**: add one (`https://<host>/auth/callback`). Without it sign-in fails with "Missing redirect_uri".
 6. The bot needs View Channel and Send Messages in the post channel itself (a private channel's overrides win).

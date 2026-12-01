@@ -8,7 +8,7 @@ if (existsSync(".dev.vars") && !process.argv.includes("--force")) {
 } else {
   writeFileSync(
     ".dev.vars",
-    [`TOKEN_SECRET=${randomBytes(32).toString("hex")}`, "DEV_LOGIN=1", "ADMIN_IDS=900000000000000009", "DISCORD_CLIENT_SECRET=", "DISCORD_BOT_TOKEN=", ""].join("\n"),
+    [`TOKEN_SECRET=${randomBytes(32).toString("hex")}`, "DEV_LOGIN=1", "ADMIN_IDS=900000000000000009", "DISCORD_CLIENT_SECRET=", "DISCORD_BOT_TOKEN=", "BLACKJACK_KEY=local-blackjack-key", ""].join("\n"),
   )
   console.log("Wrote .dev.vars")
 }

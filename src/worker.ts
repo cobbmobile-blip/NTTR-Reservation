@@ -3,6 +3,7 @@
 //   GET    /api/config         the Discord application ID the page signs in with
 //   POST   /api/token          Discord code → board token (members of GUILD_ID only)
 //   GET    /api/board          airspace bookings from now on, and who you are
+//   GET    /api/schedule       bookings for Blackjack (AI range control): BLACKJACK_KEY only, no member details
 //   POST   /api/bookings       book airspaces for a Zulu window (all or none; overlaps refused)
 //   DELETE /api/bookings?batch=  cancel (the booker or an admin)
 //   GET    /data/nttr-ranges.geojson, /data/faa-airspace.geojson
@@ -24,6 +25,8 @@ export interface Env {
   ADMIN_IDS: string
   SQUADRONS?: string
   DEV_LOGIN?: string
+  /** Blackjack's key for GET /api/schedule. Unset: the endpoint is off. */
+  BLACKJACK_KEY?: string
 }
 
 const DISCORD_API = "https://discord.com/api/v10"
@@ -48,6 +51,7 @@ export default {
       if (url.pathname === "/api/config") return json({ clientId: env.DISCORD_CLIENT_ID })
       if (url.pathname === "/api/token" && request.method === "POST") return await token(request, env)
       if (url.pathname === "/api/board" && request.method === "GET") return await board(request, env)
+      if (url.pathname === "/api/schedule" && request.method === "GET") return await schedule(request, env)
       if (url.pathname === "/api/bookings" && request.method === "POST") return await book(request, env, ctx)
       if (url.pathname === "/api/bookings" && request.method === "DELETE") return await cancel(request, env, ctx, url)
       if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/data/")) return fail(404, "Not found.")
@@ -172,6 +176,33 @@ const toBooking = (r: Row): Booking => ({
   squadron: r.squadron,
   notes: r.notes,
 })
+
+/** Hours ahead /api/schedule looks. Blackjack refreshes every minute; it only needs the next day or so. */
+const SCHEDULE_HOURS_AHEAD = 48
+
+/** Bookings for Blackjack, the range-control bot. Key-protected; carries no Discord IDs or names. */
+async function schedule(request: Request, env: Env): Promise<Response> {
+  if (!env.BLACKJACK_KEY) return fail(404, "Not found.")
+  const auth = request.headers.get("Authorization") ?? ""
+  if (!(await sameSecret(auth, `Bearer ${env.BLACKJACK_KEY}`))) return fail(401, "Not signed in.")
+  const now = Date.now()
+  const { results } = await env.DB.prepare(
+    "SELECT airspace, starts_at, ends_at, callsign, squadron FROM bookings WHERE ends_at > ? AND starts_at < ? ORDER BY starts_at, airspace",
+  )
+    .bind(new Date(now).toISOString(), new Date(now + SCHEDULE_HOURS_AHEAD * 3600_000).toISOString())
+    .all<Pick<Row, "airspace" | "starts_at" | "ends_at" | "callsign" | "squadron">>()
+  return json({
+    now: new Date(now).toISOString(),
+    bookings: results.map((r) => ({ airspace: r.airspace, startsAt: r.starts_at, endsAt: r.ends_at, callsign: r.callsign, squadron: r.squadron })),
+  })
+}
+
+/** Constant-time comparison of two strings (hashed first, so lengths don't leak). */
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder()
+  const [ha, hb] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))])
+  return crypto.subtle.timingSafeEqual(ha, hb)
+}
 
 async function board(request: Request, env: Env): Promise<Response> {
   const v = await viewer(request, env)
